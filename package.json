@@ -12,6 +12,9 @@
   "type": "commonjs",
   "dependencies": {
     "multer": "^2.1.1",
-    "nodecg": "^2.6.4"
+    "nodecg": "^2.8.1"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true
   }
 }
