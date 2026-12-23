@@ -1,0 +1,3 @@
+# Preserve the exact bytes verified by the dashboard's integrity attributes.
+/bundles/chgk-main/shared/vendor/bootstrap/*.min.css -text
+/bundles/chgk-main/shared/vendor/bootstrap/*.min.js -text
