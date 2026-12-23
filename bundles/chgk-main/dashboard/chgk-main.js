@@ -191,7 +191,7 @@ createApp({
 				const video = /^\.(mp4|mov|webm|m4v)$/i.test(asset.ext);
 				displayStateRep.value.activeMedia = {
 					id: asset.name,
-					fileUrl: asset.url,
+					fileUrl: video ? asset.url : asset.url + "?v=" + asset.sum,
 					type: video ? "video" : "image",
 				};
 				displayStateRep.value.scoreboardExpanded = true;
@@ -203,23 +203,31 @@ createApp({
 		},
 
 		// --- МЕТОДЫ ЗАГРУЗЧИКА ---
-		triggerUpload(slot) {
-			this.activeUpload = { slot };
+		triggerUpload(slot, asset = null) {
+			this.activeUpload = { slot, asset };
 			this.$refs.gridFileInput.click();
 		},
 		async handleGridUpload(event) {
 			const file = event.target.files[0];
 			event.target.value = "";
 			if (!file) return;
-			const { slot } = this.activeUpload;
+			const { slot, asset } = this.activeUpload;
 			const ext = file.name.match(/\.(png|jpe?g|gif|mp4|webm)$/i)?.[0].toLowerCase();
 			if (!ext) return this.showError("Выберите JPG, PNG, GIF, MP4 или WebM.");
-
+			if (asset && !confirm(slot.label + "\nЗаменить " + asset.base + " на " + file.name + "?")) return;
 			const body = new FormData();
 			body.append("customName", slot.id + ext);
-
+			if (asset) {
+				body.append("replace", asset.base);
+				body.append("sum", asset.sum);
+			}
 			body.append("file", file);
 			await this.changeFile(slot, "/chgk-main/upload-game-file", { method: "POST", body }, "Файл загружен");
+		},
+		async deleteFile(slot, asset) {
+			if (!confirm(slot.label + "\nУдалить файл " + asset.base + "? Это действие необратимо.")) return;
+			const query = new URLSearchParams({ name: asset.base, sum: asset.sum });
+			await this.changeFile(slot, "/chgk-main/game-file?" + query, { method: "DELETE" }, "Файл удалён");
 		},
 		showError(message) {
 			this.uploadError = true;

@@ -197,7 +197,7 @@ createApp({
 				original: asset.url,
 				src: this.preparedSums.includes(asset.sum)
 					? "/chgk-main/prepared/" + asset.sum + ".mp4"
-					: asset.url,
+					: asset.url + "?v=" + asset.sum,
 			}));
 		},
 		playingUrl() {

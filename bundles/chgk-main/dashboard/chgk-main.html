@@ -154,7 +154,7 @@
 					<div role="status" :class="videoWarning ? 'text-warning' : 'text-success'">{{ videoWarning || videoStatus }}</div>
 					<section v-if="showMaterials" class="materials mt-2">
 						<div role="status" class="small mb-2" :class="uploadError ? 'text-warning' : 'text-light'">
-							{{ uploadStatus || 'Выберите ячейку для загрузки.' }}
+							{{ uploadStatus || 'Выберите ячейку для загрузки. Нажмите на имя файла для замены.' }}
 						</div>
 						<div class="materials-scroll">
 							<table class="table table-sm align-middle mb-0">
@@ -164,7 +164,13 @@
 										<th scope="row">{{ row.label }}</th>
 										<td v-for="slot in row.slots" :key="slot.id">
 											<div v-for="asset in slot.files" :key="asset.base" class="d-flex gap-1">
-												<span class="text-truncate text-success">{{ asset.base }}</span></div>
+												<button class="btn btn-sm btn-outline-success text-truncate flex-grow-1"
+													:title="'Заменить ' + asset.base" :disabled="busy || slot.live"
+													@click="triggerUpload(slot, asset)">{{ asset.base }}</button>
+												<button class="btn btn-sm btn-outline-danger" :disabled="busy || slot.live"
+													:title="'Удалить ' + asset.base" :aria-label="'Удалить ' + asset.base"
+													@click="deleteFile(slot, asset)"><i class="bi bi-trash3"></i></button>
+											</div>
 											<small v-if="slot.live" class="text-warning">В эфире</small>
 											<button v-if="!slot.files.length" class="btn btn-sm btn-outline-secondary w-100"
 												:disabled="busy || slot.live" :aria-label="'Загрузить · ' + slot.label"
