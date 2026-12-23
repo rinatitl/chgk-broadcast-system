@@ -24,7 +24,7 @@ createApp({
 			assetsMain: [],
 			isSynced: false,
 			direction: "up",
-			shouldShowCover: true,
+			playError: "",
 		};
 	},
 	watch: {
@@ -50,34 +50,29 @@ createApp({
 			},
 			immediate: true,
 		},
-		"displayState.isIntroPlaying"(isPlaying) {
-			if (isPlaying) {
-				this.$nextTick(() => {
-					const v = this.$refs.introVideo;
-					if (v) {
-						v.currentTime = 0;
-						v.play();
-					}
-				});
-			}
+		playingUrl: {
+			flush: "post",
+			handler(url, oldUrl, onCleanup) {
+				this.playError = "";
+				for (const player of this.$refs.players || []) {
+					if (player.getAttribute("src") !== url) continue;
+					if (player.currentTime) player.currentTime = 0;
+					onCleanup(() => {
+						player.pause();
+					});
+					player.play().catch(error => {
+						if (this.playingUrl === url && error.name !== "AbortError") {
+							this.playError = "Не удалось запустить видео (" + error.name + ")";
+						}
+					});
+				}
+			},
 		},
 		"score.experts"(newVal, oldVal) {
 			this.direction = newVal > oldVal ? "up" : "down";
 		},
 		"score.sectors"(newVal, oldVal) {
 			this.direction = newVal > oldVal ? "up" : "down";
-		},
-		"displayState.activeMedia.id"(newId) {
-			if (newId) {
-				// Если медиа появилось — обложку убираем мгновенно
-				this.shouldShowCover = false;
-			} else {
-				// Если медиа убрали — ждем 0.8с (пока закроется счет),
-				// прежде чем показать обложку обратно
-				setTimeout(() => {
-					this.shouldShowCover = true;
-				}, 800);
-			}
 		},
 	},
 	methods: {
@@ -115,7 +110,14 @@ createApp({
 				},
 			);
 		},
-		onIntroEnded() {
+		onVideoFadeEnd(event, url) {
+			// До полного исчезновения в эфире должен оставаться последний кадр.
+			const player = event.currentTarget;
+			if (event.propertyName !== "opacity" || url === this.playingUrl) return;
+			if (getComputedStyle(player).opacity === "0" && player.currentTime) player.currentTime = 0;
+		},
+		onEnded(url) {
+			if (url !== this.playingUrl || !this.displayState.isIntroPlaying) return;
 			displayStateRep.value.isIntroPlaying = false;
 		},
 		digitEnter(el, done) {
@@ -162,6 +164,30 @@ createApp({
 		},
 	},
 	computed: {
+		videoSources() {
+			return this.assetsGames.filter(asset =>
+				asset.name.startsWith(this.gameState.currentGame + "_") && /^\.(mp4|mov|webm|m4v)$/i.test(asset.ext)
+			).map(asset => ({
+				original: asset.url,
+				src: asset.url,
+			}));
+		},
+		playingUrl() {
+			if (this.displayState.isIntroPlaying) return this.currentIntroUrl;
+			const media = this.displayState.activeMedia;
+			if (media.type !== "video") return "";
+			return this.videoSources.find(video => video.original === media.fileUrl)?.src || media.fileUrl;
+		},
+		preparedVideos() {
+			// Limit simultaneous decoders. Always retain the live clip.
+			const urls = [this.currentIntroUrl, ...this.videoSources.map(video => video.src)].filter(Boolean).slice(0, 5);
+			// Moving a playing video in the DOM can interrupt decoding.
+			if (this.playingUrl && !urls.includes(this.playingUrl)) {
+				if (urls.length === 5) urls.pop();
+				urls.push(this.playingUrl);
+			}
+			return urls;
+		},
 		currentCoverUrl() {
 			const name = `${this.gameState.currentTheme}_cover`;
 			const asset = this.assetsMain.find((a) => a.name.includes(name));
@@ -196,6 +222,5 @@ createApp({
 				if (newVal) this.assetsMain = clean(newVal) || [];
 			});
 		});
-		this.shouldShowCover = !this.displayState.activeMedia.id;
 	},
 }).mount("#app");

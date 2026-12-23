@@ -12,6 +12,7 @@
 				src: url("fonts/pfdintextcomppro-bold.woff2") format("woff2");
 			}
 
+			[v-cloak] { display: none; }
 			body {
 				margin: 0;
 				padding: 0;
@@ -181,7 +182,7 @@
 				<div class="layer base-layer">
 					<transition name="dissolve">
 						<div class="media-overlay">
-							<img class="content-cover" v-if="shouldShowCover" :src="currentCoverUrl" />
+							<img class="content-cover" v-if="currentCoverUrl" :src="currentCoverUrl" />
 						</div>
 					</transition>
 				</div>
@@ -194,19 +195,13 @@
 						name="dissolve"
 						class="media-wrapper">
 						<div
-							v-if="displayState.activeMedia.id"
+							v-if="displayState.activeMedia.type === 'image'"
 							class="media-content"
 							:key="displayState.activeMedia.id">
 							<img
 								class="content-fit"
 								v-if="displayState.activeMedia.type === 'image'"
 								:src="displayState.activeMedia.fileUrl" />
-							<video
-								class="content-fit"
-								v-else-if="displayState.activeMedia.type === 'video'"
-								:src="displayState.activeMedia.fileUrl"
-								autoplay
-								playsinline></video>
 						</div>
 					</transition>
 				</div>
@@ -228,19 +223,13 @@
 					</transition>
 				</div>
 
-				<transition name="dissolve">
-					<div v-if="displayState.isIntroPlaying" class="intro-layer">
-						<video
-							:key="gameState.currentTheme"
-							ref="introVideo"
-							:src="currentIntroUrl"
-							@ended="onIntroEnded"
-							autoplay
-							playsinline
-							class="full-screen-video"></video>
-						{{ currentIntroUrl }}
-					</div>
-				</transition>
+
+				<video v-for="url in preparedVideos" :key="url" ref="players"
+					:src="url" preload="auto" playsinline
+					:class="url === currentIntroUrl ? 'intro-layer full-screen-video' : 'layer media-layer content-fit'"
+					:style="{ opacity: url === playingUrl ? 1 : 0, background: 'black', transition: 'opacity .15s' }"
+					@transitionend="onVideoFadeEnd($event, url)"
+					@ended="onEnded(url)"></video>
 			</div>
 		</div>
 

@@ -115,7 +115,8 @@ createApp({
 			displayStateRep.value.scoreboardExpanded = this.displayState.scoreboardExpanded;
 		},
 		playIntro() {
-			this.displayState.isIntroPlaying = true;
+			displayStateRep.value.activeMedia = { id: null, fileUrl: null, type: null };
+			displayStateRep.value.scoreboardExpanded = true;
 			displayStateRep.value.isIntroPlaying = true;
 		},
 		forceReset() {
@@ -164,7 +165,7 @@ createApp({
 				displayStateRep.value.activeMedia = {
 					id: asset.name,
 					fileUrl: asset.url,
-					type: asset.ext === ".mp4" || asset.ext === ".mov" ? "video" : "image",
+					type: /^\.(mp4|mov|webm|m4v)$/i.test(asset.ext) ? "video" : "image",
 				};
 				displayStateRep.value.scoreboardExpanded = true;
 			}
