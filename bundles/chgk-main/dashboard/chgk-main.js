@@ -16,6 +16,8 @@ createApp({
 				isIntroPlaying: false,
 				activeMedia: { id: null, fileUrl: null, type: null },
 			},
+			videoStatus: "",
+			videoWarning: "Нет сигнала от графики",
 			assetsGames: [],
 			assetsMain: [],
 			themes: [
@@ -120,6 +122,7 @@ createApp({
 			displayStateRep.value.isIntroPlaying = true;
 		},
 		forceReset() {
+			displayStateRep.value.scoreboardExpanded = true;
 			displayStateRep.value.isIntroPlaying = false;
 			displayStateRep.value.activeMedia = { id: null, fileUrl: null, type: null };
 		},
@@ -230,6 +233,13 @@ createApp({
 		},
 	},
 	mounted() {
+		let timeout;
+		nodecg.listenFor("graphicsStatus", ({ status, warning }) => {
+			this.videoStatus = status;
+			this.videoWarning = warning;
+			clearTimeout(timeout);
+			timeout = setTimeout(() => { this.videoWarning = "Графика не отвечает. Проверьте окно вывода."; }, 5000);
+		});
 		const clean = (val) => (val ? JSON.parse(JSON.stringify(val)) : val);
 		NodeCG.waitForReplicants(scoreRep, gameStateRep, displayStateRep, assetsMainRep, assetsGamesRep).then(() => {
 			scoreRep.on("change", (newVal) => {

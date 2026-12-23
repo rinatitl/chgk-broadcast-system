@@ -203,10 +203,11 @@
 							@click="playIntro">
 							{{ displayState.isIntroPlaying ? 'Заставка в эфире...' : 'Запустить заставку' }}
 						</button>
-						<button v-if="displayState.isIntroPlaying" @click="forceReset" class="btn btn-danger ms-1">
-							✕
+						<button @click="forceReset" class="btn btn-danger ms-1">
+							На обложку
 						</button>
 					</div>
+					<div role="status" :class="videoWarning ? 'text-warning' : 'text-success'">{{ videoWarning || videoStatus }}</div>
 					<div class="sectors-container mt-3">
 						<div class="sector" v-for="n in 13" :key="n">
 							<div class="sector-header">

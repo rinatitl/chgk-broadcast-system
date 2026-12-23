@@ -26,6 +26,7 @@ createApp({
 			isSynced: false,
 			direction: "up",
 			playError: "",
+			playStats: "",
 		};
 	},
 	watch: {
@@ -55,10 +56,34 @@ createApp({
 			flush: "post",
 			handler(url, oldUrl, onCleanup) {
 				this.playError = "";
+				this.playStats = "";
+				this.lastFrameAt = undefined;
 				for (const player of this.$refs.players || []) {
 					if (player.getAttribute("src") !== url) continue;
 					if (player.currentTime) player.currentTime = 0;
+					// Audio can keep advancing currentTime while the picture is frozen.
+					let frameId;
+					if (player.requestVideoFrameCallback) {
+						const droppedAtStart = player.getVideoPlaybackQuality().droppedVideoFrames;
+						let previousFrame, maxGap = 0, reported = false;
+						this.lastFrameAt = performance.now();
+						const frame = (now, metadata) => {
+							this.lastFrameAt = performance.now();
+							if (!reported) {
+								if (previousFrame !== undefined) maxGap = Math.max(maxGap, metadata.expectedDisplayTime - previousFrame);
+								previousFrame = metadata.expectedDisplayTime;
+								if (metadata.mediaTime >= 4) {
+									const dropped = player.getVideoPlaybackQuality().droppedVideoFrames - droppedAtStart;
+									this.playStats = ` · ${player.videoWidth}×${player.videoHeight} · за 4 с пропущено ${dropped}, макс. интервал ${Math.round(maxGap)} мс`;
+									reported = true;
+								}
+							}
+							frameId = player.requestVideoFrameCallback(frame);
+						};
+						frameId = player.requestVideoFrameCallback(frame);
+					}
 					onCleanup(() => {
+						if (frameId !== undefined) player.cancelVideoFrameCallback(frameId);
 						player.pause();
 					});
 					player.play().catch(error => {
@@ -231,5 +256,28 @@ createApp({
 				if (newVal) this.assetsMain = clean(newVal) || [];
 			});
 		});
+		let previous, time, lastProgress;
+		setInterval(() => {
+			const players = this.$refs.players || [];
+			const live = players.find(p => p.getAttribute("src") === this.playingUrl);
+			const ready = players.filter(p => p.readyState >= 3).length;
+			let warning = this.playError;
+			if (this.displayState.isIntroPlaying && !this.currentIntroUrl) warning = "Нет файла заставки";
+			if (live) {
+				if (live !== previous || time !== live.currentTime) lastProgress = performance.now();
+				time = live.currentTime;
+				if (!live.ended && performance.now() - this.lastFrameAt > 4000) {
+					warning ||= "Нет новых кадров. Проверьте картинку.";
+				}
+				if (!live.ended && performance.now() - lastProgress > 3000) warning ||= "Видео остановилось. Верните обложку.";
+			}
+			previous = live;
+			const failed = players.find(p => p.error);
+			if (failed) warning ||= "Ошибка видео — " + failed.src.split("/").pop();
+			nodecg.sendMessage("graphicsStatus", {
+				status: "Графика на связи · готово видео " + ready + " из " + this.preparedVideos.length + this.playStats,
+				warning,
+			});
+		}, 1000);
 	},
 }).mount("#app");
