@@ -11,10 +11,10 @@ npm-debug.log
 # --- РАБОТА С АССЕТАМИ ---
 
 # Игнорируем вообще всё внутри папки games
-**/assets/games/**/*
+/assets/chgk-main/games/*
 
 # Разрешаем только .gitkeep
-!**/assets/games/.gitkeep
+!/assets/chgk-main/games/.gitkeep
 
 # Разрешаем папку main
 !**/assets/main/
