@@ -139,3 +139,35 @@ body {
 	transform: scale(0.2);
 	transform-origin: 0 0; /* Важно: точка трансформации — верхний левый угол */
 }
+
+.materials-scroll {
+	max-height: 580px;
+	overflow-y: auto;
+}
+
+.materials thead {
+	position: sticky;
+	top: 0;
+	background: #2c3e50;
+	z-index: 1;
+}
+
+.materials table {
+	table-layout: fixed;
+	--bs-table-bg: #1d2b37;
+	--bs-table-border-color: #3a5064;
+}
+
+.materials th:first-child {
+	width: 22%;
+}
+
+.materials .btn-outline-success {
+	color: #a4f2cf;
+	min-width: 0;
+}
+
+.materials .btn-outline-secondary {
+	color: #cedae5;
+	border-style: dashed;
+}
