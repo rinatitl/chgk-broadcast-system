@@ -126,7 +126,7 @@ createApp({
 				return;
 			}
 
-			const dist = window.innerHeight;
+			const dist = el.closest("#container").clientHeight;
 			const startY = this.direction === "up" ? dist : -dist;
 
 			gsap.fromTo(
@@ -149,7 +149,7 @@ createApp({
 				return;
 			}
 
-			const dist = window.innerHeight;
+			const dist = el.closest("#container").clientHeight;
 			const endY = this.direction === "up" ? -dist : dist;
 
 			gsap.to(el, {
