@@ -21,6 +21,7 @@ createApp({
 				},
 			},
 			assetsGames: [],
+			preparedSums: [],
 			assetsMain: [],
 			isSynced: false,
 			direction: "up",
@@ -169,7 +170,9 @@ createApp({
 				asset.name.startsWith(this.gameState.currentGame + "_") && /^\.(mp4|mov|webm|m4v)$/i.test(asset.ext)
 			).map(asset => ({
 				original: asset.url,
-				src: asset.url,
+				src: this.preparedSums.includes(asset.sum)
+					? "/chgk-main/prepared/" + asset.sum + ".mp4"
+					: asset.url,
 			}));
 		},
 		playingUrl() {
@@ -202,7 +205,13 @@ createApp({
 	mounted() {
 		const clean = (val) => (val ? JSON.parse(JSON.stringify(val)) : val);
 
-		NodeCG.waitForReplicants(scoreRep, gameStateRep, displayStateRep, assetsGamesRep, assetsMainRep).then(() => {
+		NodeCG.waitForReplicants(scoreRep, gameStateRep, displayStateRep, assetsGamesRep, assetsMainRep).then(async () => {
+			try {
+				const response = await fetch("/chgk-main/prepared", { signal: AbortSignal.timeout(1500) });
+				if (response.ok) this.preparedSums = await response.json();
+			} catch (error) {
+				console.warn("Используем исходные видео", error);
+			}
 			scoreRep.on("change", (newVal) => {
 				if (newVal) this.score = clean(newVal);
 			});

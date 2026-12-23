@@ -30,7 +30,7 @@ function Find-Browser($relative) {
 
 $form = New-Object System.Windows.Forms.Form
 $form.Text = 'ЧГК — запуск рабочего места'
-$form.ClientSize = New-Object System.Drawing.Size(700, 477)
+$form.ClientSize = New-Object System.Drawing.Size(700, 521)
 $form.StartPosition = 'CenterScreen'
 $form.FormBorderStyle = 'FixedDialog'
 $form.MaximizeBox = $false
@@ -95,7 +95,8 @@ $panel = Button 'Открыть управление' 20 325 215
 $output = Button 'Открыть графику' 245 325 190
 $restart = Button 'Перезапустить графику' 445 325 230
 $status = New-Object System.Windows.Forms.Label
-$status.SetBounds(20, 378, 655, 88)
+$prepare = Button 'Подготовить видео Full HD до запуска сервера' 20 373 655
+$status.SetBounds(20, 420, 655, 88)
 $status.Text = 'Выберите экраны и нажмите «Запустить всё». Настройки сохранятся автоматически.'
 $form.Controls.Add($status)
 
@@ -146,7 +147,7 @@ function Stop-OwnedServer {
     $stop.Enabled = $false
 }
 function Set-Busy($busy) {
-    foreach ($button in @($start,$only,$panel,$output,$restart)) { $button.Enabled = -not $busy }
+    foreach ($button in @($start,$only,$panel,$output,$restart,$prepare)) { $button.Enabled = -not $busy }
 }
 function Test-Ready {
     try {
@@ -170,6 +171,17 @@ $timer = New-Object System.Windows.Forms.Timer
 $timer.Interval = 600
 $timer.Add_Tick({
     try {
+        if ($script:encoder) {
+            if (!$script:encoder.HasExited) { return }
+            $script:encoder.WaitForExit()
+            $timer.Stop()
+            Set-Busy $false
+            $status.Text = if ($script:encoder.ExitCode -eq 0) { 'Видео подготовлены. Можно запускать сервер.' }
+                else { 'Часть роликов не подготовлена. Проверьте logs\video-error.log. Для них будут использованы оригиналы.' }
+            $script:encoder.Dispose()
+            $script:encoder = $null
+            return
+        }
         if ($script:server -and $script:server.HasExited) {
             Stop-OwnedServer
             throw 'Сервер завершился. Проверьте logs\launcher-server-error.log и logs\launcher-server.log.'
@@ -231,6 +243,22 @@ function Start-Workspace($mode) {
     } catch { $status.Text = $_.Exception.Message }
 }
 
+$prepare.Add_Click({
+    try {
+        $config = Get-Content -LiteralPath (Join-Path $root 'cfg\nodecg.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        $port = if ($config.port) { [int]$config.port } else { 9090 }
+        if ($script:server -or ([Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() | Where-Object Port -eq $port)) {
+            throw 'Выполняйте подготовку до эфира при остановленном сервере.'
+        }
+        New-Item -ItemType Directory -Force -Path (Join-Path $root 'logs') | Out-Null
+        $script:encoder = Start-Process -FilePath (Get-Command node.exe -ErrorAction Stop).Source -ArgumentList 'scripts/prepare-videos.cjs' -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $root 'logs\video.log') -RedirectStandardError (Join-Path $root 'logs\video-error.log')
+        # Windows PowerShell 5.1 needs a process handle to read ExitCode after exit.
+        [void]$script:encoder.Handle
+        Set-Busy $true
+        $status.Text = 'Подготовка видео Full HD. Дождитесь окончания обработки…'
+        $timer.Start()
+    } catch { $status.Text = $_.Exception.Message }
+})
 $start.Add_Click({ Start-Workspace 'all' })
 $only.Add_Click({ Start-Workspace 'server' })
 $panel.Add_Click({ Start-Workspace 'panel' })
@@ -249,6 +277,7 @@ $stop.Add_Click({
     $status.Text = 'Сервер остановлен.'
 })
 $form.Add_FormClosing({
+    if ($script:encoder -and !$script:encoder.HasExited) { $_.Cancel = $true; return }
     if (!(Confirm-Stop)) { $_.Cancel = $true; return }
     $timer.Stop()
     if ($script:server) { Stop-Graphics }

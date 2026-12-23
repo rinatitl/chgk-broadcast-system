@@ -16,5 +16,8 @@
   },
   "allowScripts": {
     "better-sqlite3@12.11.1": true
+  },
+  "optionalDependencies": {
+    "@ffmpeg-installer/win32-x64": "^4.1.0"
   }
 }

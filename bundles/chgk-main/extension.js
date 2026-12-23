@@ -46,6 +46,21 @@ module.exports = function (nodecg) {
 
 	const router = express.Router();
 
+	const cache = path.join(__dirname, "../../video-cache");
+	const games = nodecg.Replicant("assets:games");
+	router.get("/prepared", (req, res) => {
+		const sums = (games.value || []).map(asset => asset.sum)
+			.filter(sum => /^[a-f0-9]{40}$/.test(sum) && fs.existsSync(path.join(cache, sum + ".mp4")));
+		res.set("Cache-Control", "no-store").json(sums);
+	});
+	router.get("/prepared/:sum.mp4", (req, res) => {
+		const { sum } = req.params;
+		if (!/^[a-f0-9]{40}$/.test(sum) || !games.value?.some(asset => asset.sum === sum)) {
+			return res.sendStatus(404);
+		}
+		res.sendFile(path.join(cache, sum + ".mp4"));
+	});
+
 	router.post("/upload-game-file", upload.single("file"), (req, res) => {
 		if (!req.file) {
 			return res.status(400).send("Файл не загружен");
