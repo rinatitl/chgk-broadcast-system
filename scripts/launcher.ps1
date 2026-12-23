@@ -83,12 +83,17 @@ for ($i = 0; $i -lt $screens.Count; $i++) { if (-not $screens[$i].Primary) { $ot
 $dashboardScreen = ScreenBox 'Экран управления' 155 $primaryIndex
 $graphicsScreen = ScreenBox 'Экран графики' 195 $otherIndex
 
+$software = New-Object System.Windows.Forms.CheckBox
+$software.Text = 'Резервный режим Chrome без аппаратного ускорения (при запуске графики)'
+$software.SetBounds(20, 232, 660, 30)
+$form.Controls.Add($software)
 $start = Button 'Запустить всё' 20 278 155
 $only = Button 'Только сервер' 185 278 155
 $stop = Button 'Остановить сервер' 350 278 190
 $stop.Enabled = $false
 $panel = Button 'Открыть управление' 20 325 215
 $output = Button 'Открыть графику' 245 325 190
+$restart = Button 'Перезапустить графику' 445 325 230
 $status = New-Object System.Windows.Forms.Label
 $status.SetBounds(20, 378, 655, 88)
 $status.Text = 'Выберите экраны и нажмите «Запустить всё». Настройки сохранятся автоматически.'
@@ -99,6 +104,7 @@ if (Test-Path -LiteralPath $settingsPath) {
         $saved = Get-Content -LiteralPath $settingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
         $yandex.Text = $saved.yandex
         $chrome.Text = $saved.chrome
+        $software.Checked = [bool]$saved.software
         foreach ($pair in @(@($dashboardScreen, $saved.dashboardScreen), @($graphicsScreen, $saved.graphicsScreen))) {
             for ($i = 0; $i -lt $screens.Count; $i++) {
                 if ($screens[$i].DeviceName -eq $pair[1]) { $pair[0].SelectedIndex = $i }
@@ -125,6 +131,7 @@ function Open-Browser($exe, $url, $screen, $profile, $fullscreen) {
     $arguments += "--app=`"$url`""
     if ($fullscreen) {
         $arguments += @('--kiosk', '--autoplay-policy=no-user-gesture-required', '--disable-backgrounding-occluded-windows', '--disable-session-crashed-bubble')
+        if ($software.Checked) { $arguments += '--disable-gpu' }
         $script:graphics = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
     } else {
         Start-Process -FilePath $exe -ArgumentList $arguments
@@ -139,7 +146,7 @@ function Stop-OwnedServer {
     $stop.Enabled = $false
 }
 function Set-Busy($busy) {
-    foreach ($button in @($start,$only,$panel,$output)) { $button.Enabled = -not $busy }
+    foreach ($button in @($start,$only,$panel,$output,$restart)) { $button.Enabled = -not $busy }
 }
 function Test-Ready {
     try {
@@ -177,7 +184,8 @@ $timer.Add_Tick({
         if ($script:mode -in 'all','panel') {
             Open-Browser $yandex.Text "$script:baseUrl/dashboard/" $screens[$dashboardScreen.SelectedIndex] 'dashboard' $false
         }
-        if ($script:mode -in 'all','output' -and (!$script:graphics -or $script:graphics.HasExited)) {
+        if ($script:mode -eq 'restart') { Stop-Graphics }
+        if ($script:mode -in 'all','output','restart' -and (!$script:graphics -or $script:graphics.HasExited)) {
             Open-Browser $chrome.Text "$script:baseUrl/bundles/chgk-main/graphics/index.html" $screens[$graphicsScreen.SelectedIndex] 'graphics' $true
         }
         $status.Text = if ($script:server) { 'Сервер ЧГК готов. Оставьте это окно открытым до конца эфира.' }
@@ -192,7 +200,7 @@ function Start-Workspace($mode) {
     try {
         if (($mode -in 'all','panel') -and !$yandex.Text) { $yandex.Text = $chrome.Text }
         if ($mode -in 'all','panel' -and !(Test-Path -LiteralPath $yandex.Text -PathType Leaf)) { throw 'Укажите путь к браузеру управления.' }
-        if ($mode -in 'all','output' -and !(Test-Path -LiteralPath $chrome.Text -PathType Leaf)) { throw 'Укажите путь к Chrome.' }
+        if ($mode -in 'all','output','restart' -and !(Test-Path -LiteralPath $chrome.Text -PathType Leaf)) { throw 'Укажите путь к Chrome.' }
         $script:mode = $mode
         $port = 9090
         $nodecgConfig = Join-Path $root 'cfg\nodecg.json'
@@ -203,7 +211,7 @@ function Start-Workspace($mode) {
         }
         $script:baseUrl = "http://127.0.0.1:$port"
         New-Item -ItemType Directory -Force -Path (Join-Path $root 'cfg') | Out-Null
-        @{ yandex = $yandex.Text; chrome = $chrome.Text
+        @{ yandex = $yandex.Text; chrome = $chrome.Text; software = $software.Checked
             dashboardScreen = $screens[$dashboardScreen.SelectedIndex].DeviceName
             graphicsScreen = $screens[$graphicsScreen.SelectedIndex].DeviceName
         } | ConvertTo-Json | Set-Content -LiteralPath $settingsPath -Encoding UTF8
@@ -227,6 +235,7 @@ $start.Add_Click({ Start-Workspace 'all' })
 $only.Add_Click({ Start-Workspace 'server' })
 $panel.Add_Click({ Start-Workspace 'panel' })
 $output.Add_Click({ Start-Workspace 'output' })
+$restart.Add_Click({ Start-Workspace 'restart' })
 function Confirm-Stop {
     return (!$script:server -or [Windows.Forms.MessageBox]::Show('Остановить сервер ЧГК и закрыть графику?', 'ЧГК', 'YesNo', 'Warning', 'Button2') -eq 'Yes')
 }
